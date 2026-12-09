@@ -5,49 +5,73 @@ WITH markets AS (
     FROM morpho_blue_multichain.morphoblue_evt_createmarket
     WHERE chain = 'ethereum'
 ),
-supply_stats AS (
+supply_monthly AS (
     SELECT 
+        date_trunc('month', evt_block_time) AS month,
         id AS market_id,
         SUM(CAST(assets AS DOUBLE)) AS raw_supply,
-        COUNT(*) AS supply_txs,
-        COUNT(DISTINCT caller) AS unique_suppliers
+        COUNT(*) AS supply_txs
+    FROM morpho_blue_multichain.morphoblue_evt_supply
+    WHERE chain = 'ethereum'
+      AND evt_block_time >= TIMESTAMP '2024-01-01'
+    GROUP BY 1, 2
+),
+borrow_monthly AS (
+    SELECT 
+        date_trunc('month', evt_block_time) AS month,
+        id AS market_id,
+        SUM(CAST(assets AS DOUBLE)) AS raw_borrow,
+        COUNT(*) AS borrow_txs
+    FROM morpho_blue_multichain.morphoblue_evt_borrow
+    WHERE chain = 'ethereum'
+      AND evt_block_time >= TIMESTAMP '2024-01-01'
+    GROUP BY 1, 2
+),
+market_participants AS (
+    SELECT 
+        id AS market_id,
+        COUNT(DISTINCT caller) AS supplier_positions
     FROM morpho_blue_multichain.morphoblue_evt_supply
     WHERE chain = 'ethereum'
       AND evt_block_time >= TIMESTAMP '2024-01-01'
     GROUP BY 1
 ),
-borrow_stats AS (
+market_borrowers AS (
     SELECT 
         id AS market_id,
-        SUM(CAST(assets AS DOUBLE)) AS raw_borrow,
-        COUNT(*) AS borrow_txs,
-        COUNT(DISTINCT onBehalf) AS unique_borrowers
+        COUNT(DISTINCT onBehalf) AS borrower_positions
     FROM morpho_blue_multichain.morphoblue_evt_borrow
     WHERE chain = 'ethereum'
       AND evt_block_time >= TIMESTAMP '2024-01-01'
     GROUP BY 1
 ),
-latest_prices AS (
+monthly_prices AS (
     SELECT 
+        date_trunc('month', minute) AS month,
         contract_address,
-        AVG(price) AS recent_price
+        AVG(price) AS avg_price
     FROM prices.usd
     WHERE blockchain = 'ethereum'
-      AND minute >= NOW() - INTERVAL '7' DAY
+      AND minute >= TIMESTAMP '2024-01-01'
       AND contract_address IN (SELECT DISTINCT loan_token FROM markets)
-    GROUP BY 1
+    GROUP BY 1, 2
+),
+usd_flows AS (
+    SELECT 
+        SUM((s.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) / 1e9 AS supply_b,
+        SUM((COALESCE(b.raw_borrow, 0) / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) / 1e9 AS borrow_b,
+        SUM(s.supply_txs) + SUM(COALESCE(b.borrow_txs, 0)) AS core_txs
+    FROM markets m
+    INNER JOIN supply_monthly s ON m.market_id = s.market_id
+    LEFT JOIN borrow_monthly b ON m.market_id = b.market_id AND s.month = b.month
+    LEFT JOIN tokens.erc20 lt ON m.loan_token = lt.contract_address AND lt.blockchain = 'ethereum'
+    LEFT JOIN monthly_prices p ON m.loan_token = p.contract_address AND s.month = p.month
 )
 SELECT 
-    COUNT(DISTINCT m.market_id) AS active_markets,
-    ROUND(SUM((s.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.recent_price) / 1e9, 2) AS cumulative_supply_billions_usd,
-    ROUND(SUM((COALESCE(b.raw_borrow, 0) / POWER(10, COALESCE(lt.decimals, 18))) * p.recent_price) / 1e9, 2) AS cumulative_borrow_billions_usd,
-    SUM(s.supply_txs) + SUM(COALESCE(b.borrow_txs, 0)) AS total_core_transactions,
-    SUM(s.unique_suppliers) AS market_supplier_positions,
-    SUM(COALESCE(b.unique_borrowers, 0)) AS market_borrower_positions
-FROM markets m
-INNER JOIN supply_stats s ON m.market_id = s.market_id
-LEFT JOIN borrow_stats b ON m.market_id = b.market_id
-LEFT JOIN tokens.erc20 lt 
-    ON m.loan_token = lt.contract_address AND lt.blockchain = 'ethereum'
-LEFT JOIN latest_prices p 
-    ON m.loan_token = p.contract_address
+    (SELECT COUNT(DISTINCT market_id) FROM market_participants) AS active_markets_since_2024,
+    ROUND(u.supply_b, 2) AS cumulative_supply_flow_billions_usd,
+    ROUND(u.borrow_b, 2) AS cumulative_borrow_flow_billions_usd,
+    u.core_txs AS total_core_transactions,
+    (SELECT SUM(supplier_positions) FROM market_participants) AS total_supplier_market_positions,
+    (SELECT SUM(borrower_positions) FROM market_borrowers) AS total_borrower_market_positions
+FROM usd_flows u
