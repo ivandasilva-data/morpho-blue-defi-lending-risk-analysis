@@ -38,7 +38,7 @@ On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL**
 
 ### 4. Protocol KPIs & Participant Structure
 * **Query:** [`sql/04_executive_kpis.sql`](sql/04_executive_kpis.sql)
-* Aggregated protocol-wide activity showing **46,504 borrower-market positions** compared to **11,207 supplier-market positions**, reflecting concentrated vault curation on the supply side and broad demand across isolated markets on the borrow side.
+* Aggregated protocol-wide activity showing **46,504 borrower-market positions** compared to **11,207 supplier-market positions**, representing **4.15x more borrower-market positions** than supplier-market positions across isolated markets.
 
 ---
 
