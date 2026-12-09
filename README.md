@@ -1,8 +1,9 @@
 # Morpho Blue (Ethereum) — DeFi Lending & Liquidation Risk Analysis
 
-![Static Badge](https://shields.io) ![Static Badge](https://shields.io) ![Static Badge](https://shields.io)
+![Static Badge](https://img.shields.io/badge/SQL-DuneSQL-orange) ![Static Badge](https://img.shields.io/badge/Protocol-Morpho_Blue-blue) ![Static Badge](https://img.shields.io/badge/Network-Ethereum-purple)
 
-**Live Interactive Dashboard:** [View on Dune Analytics](https://dune.com)
+**Live Interactive Dashboard:** [View on Dune Analytics](https://dune.com/ivan_data/morpho-blue-ethereum-defi-lending-and-liquidation-risk-analysis
+)
 
 ## Executive Summary
 On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL** to evaluate protocol liquidity growth, market utilization, and liquidation risk across **1,579 active lending markets**:
