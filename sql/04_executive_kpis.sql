@@ -1,9 +1,7 @@
 WITH markets AS (
     SELECT 
         id AS market_id,
-        FROM_HEX(REPLACE(json_extract_scalar(marketParams, '$.loanToken'), '0x', '')) AS loan_token,
-        FROM_HEX(REPLACE(json_extract_scalar(marketParams, '$.collateralToken'), '0x', '')) AS collateral_token,
-        CAST(json_extract_scalar(marketParams, '$.lltv') AS DOUBLE) / 1e18 * 100 AS lltv_pct
+        FROM_HEX(REPLACE(json_extract_scalar(marketParams, '$.loanToken'), '0x', '')) AS loan_token
     FROM morpho_blue_multichain.morphoblue_evt_createmarket
     WHERE chain = 'ethereum'
 ),
@@ -11,7 +9,8 @@ supply_monthly AS (
     SELECT 
         date_trunc('month', evt_block_time) AS month,
         id AS market_id,
-        SUM(CAST(assets AS DOUBLE)) AS raw_supply
+        SUM(CAST(assets AS DOUBLE)) AS raw_supply,
+        COUNT(*) AS supply_txs
     FROM morpho_blue_multichain.morphoblue_evt_supply
     WHERE chain = 'ethereum'
       AND evt_block_time >= TIMESTAMP '2024-01-01'
@@ -21,11 +20,42 @@ borrow_monthly AS (
     SELECT 
         date_trunc('month', evt_block_time) AS month,
         id AS market_id,
-        SUM(CAST(assets AS DOUBLE)) AS raw_borrow
+        SUM(CAST(assets AS DOUBLE)) AS raw_borrow,
+        COUNT(*) AS borrow_txs
     FROM morpho_blue_multichain.morphoblue_evt_borrow
     WHERE chain = 'ethereum'
       AND evt_block_time >= TIMESTAMP '2024-01-01'
     GROUP BY 1, 2
+),
+combined_monthly AS (
+    SELECT 
+        COALESCE(s.month, b.month) AS month,
+        COALESCE(s.market_id, b.market_id) AS market_id,
+        COALESCE(s.raw_supply, 0) AS raw_supply,
+        COALESCE(b.raw_borrow, 0) AS raw_borrow,
+        COALESCE(s.supply_txs, 0) + COALESCE(b.borrow_txs, 0) AS total_txs
+    FROM supply_monthly s
+    FULL OUTER JOIN borrow_monthly b 
+        ON s.market_id = b.market_id 
+        AND s.month = b.month
+),
+market_participants AS (
+    SELECT 
+        id AS market_id,
+        COUNT(DISTINCT caller) AS supplier_positions
+    FROM morpho_blue_multichain.morphoblue_evt_supply
+    WHERE chain = 'ethereum'
+      AND evt_block_time >= TIMESTAMP '2024-01-01'
+    GROUP BY 1
+),
+market_borrowers AS (
+    SELECT 
+        id AS market_id,
+        COUNT(DISTINCT onBehalf) AS borrower_positions
+    FROM morpho_blue_multichain.morphoblue_evt_borrow
+    WHERE chain = 'ethereum'
+      AND evt_block_time >= TIMESTAMP '2024-01-01'
+    GROUP BY 1
 ),
 monthly_prices AS (
     SELECT 
@@ -38,32 +68,21 @@ monthly_prices AS (
       AND contract_address IN (SELECT DISTINCT loan_token FROM markets)
     GROUP BY 1, 2
 ),
-market_totals AS (
+usd_flows AS (
     SELECT 
-        m.market_id,
-        m.loan_token,
-        m.collateral_token,
-        m.lltv_pct,
-        SUM((s.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS supply_usd,
-        SUM((COALESCE(b.raw_borrow, 0) / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS borrow_usd,
-        SUM(s.raw_supply) AS total_raw_supply,
-        SUM(COALESCE(b.raw_borrow, 0)) AS total_raw_borrow
+        SUM((cm.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) / 1e9 AS supply_b,
+        SUM((cm.raw_borrow / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) / 1e9 AS borrow_b,
+        SUM(cm.total_txs) AS core_txs
     FROM markets m
-    INNER JOIN supply_monthly s ON m.market_id = s.market_id
-    LEFT JOIN borrow_monthly b ON m.market_id = b.market_id AND s.month = b.month
+    INNER JOIN combined_monthly cm ON m.market_id = cm.market_id
     LEFT JOIN tokens.erc20 lt ON m.loan_token = lt.contract_address AND lt.blockchain = 'ethereum'
-    LEFT JOIN monthly_prices p ON m.loan_token = p.contract_address AND s.month = p.month
-    GROUP BY 1, 2, 3, 4
+    LEFT JOIN monthly_prices p ON m.loan_token = p.contract_address AND cm.month = p.month
 )
 SELECT 
-    COALESCE(lt.symbol, 'Unknown') || ' / ' || COALESCE(ct.symbol, 'No Collateral') AS market_pair,
-    ROUND(mt.lltv_pct, 1) AS max_ltv_pct,
-    ROUND(mt.supply_usd / 1e9, 2) AS cumulative_supply_billions_usd,
-    ROUND(mt.borrow_usd / 1e9, 2) AS cumulative_borrow_billions_usd,
-    ROUND(mt.total_raw_borrow * 100.0 / NULLIF(mt.total_raw_supply, 0), 1) AS cumulative_borrow_to_supply_flow_ratio_pct
-FROM market_totals mt
-LEFT JOIN tokens.erc20 lt ON mt.loan_token = lt.contract_address AND lt.blockchain = 'ethereum'
-LEFT JOIN tokens.erc20 ct ON mt.collateral_token = ct.contract_address AND ct.blockchain = 'ethereum'
-WHERE mt.supply_usd > 100000000
-ORDER BY cumulative_supply_billions_usd DESC
-LIMIT 15
+    (SELECT COUNT(DISTINCT market_id) FROM market_participants) AS markets_with_supply_since_2024,
+    ROUND(u.supply_b, 2) AS cumulative_supply_flow_billions_usd,
+    ROUND(u.borrow_b, 2) AS cumulative_borrow_flow_billions_usd,
+    u.core_txs AS total_core_transactions,
+    (SELECT SUM(supplier_positions) FROM market_participants) AS total_supplier_market_positions,
+    (SELECT SUM(borrower_positions) FROM market_borrowers) AS total_borrower_market_positions
+FROM usd_flows u
