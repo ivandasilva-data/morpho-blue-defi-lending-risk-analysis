@@ -5,7 +5,7 @@
 **Live Interactive Dashboard:** [View on Dune Analytics](https://dune.com/ivan_data/morpho-blue-ethereum-defi-lending-and-liquidation-risk-analysis)
 
 ## Executive Summary
-On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL** to evaluate cumulative deposit/borrow flows, market flow ratios, and historical liquidation activity across **1,579 markets with supply activity since 2024**:
+On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL** to evaluate cumulative deposit/borrow flows, market flow ratios, and historical liquidation activity across **1,579 markets with recorded supply activity since 2024**:
 
 * **Protocol Scale:** Cumulative deposit flows reached **$382.71B** against **$43.61B** in cumulative borrow flows across **1.58M+ core transactions** and **46,504 borrower-market positions**.
 * **Market Concentration & Looping Activity:** `USDC / cbBTC` leads cumulative supply flow (**$55.39B**, 6.4% cumulative borrow-to-supply flow ratio), followed by `USDC / WBTC` (**$21.23B**) and `USDC / wstETH` (**$15.29B**). High-LTV correlated pairs like `WETH / wstETH` (96.5% Max LTV) show a **26.8%** cumulative borrow-to-supply flow ratio, while passive liquidity vaults (*Idle Markets* with 0% LLTV) account for **$28.45B** in unborrowed supply.
@@ -17,13 +17,13 @@ On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL**
 
 ### 1. Liquidity Growth: Monthly Supply vs. Borrow Flows
 * **Query:** [`sql/01_supply_borrow_volume.sql`](sql/01_supply_borrow_volume.sql)
-* Decoded `Supply` and `Borrow` contract events joined with `tokens.erc20` and `prices.usd` (monthly average pricing) show rapid adoption since Q1 2024, scaling from $100M monthly supply in Jan 2024 to multi-billion monthly flows.
+* Decoded `Supply` and `Borrow` contract events joined with `tokens.erc20` and `prices.usd` (monthly average pricing) show rapid growth in supply and borrow activity since Q1 2024, scaling from $100M monthly supply in Jan 2024 to multi-billion monthly flows.
 
 ### 2. Top Markets & Cumulative Flow Ratios
 * **Query:** [`sql/02_top_markets_utilization.sql`](sql/02_top_markets_utilization.sql)
 * Parsed `marketParams` JSON structures from `CreateMarket` events and valued historical flows using monthly average token prices:
 
-| Market Pair | Max LTV | Cumulative Supply Flow | Cumulative Borrow Flow | Borrow / Supply Flow Ratio |
+| Market Pair | Max LTV | Cumulative Supply Flow | Cumulative Borrow Flow | Cumulative Borrow-to-Supply Flow Ratio |
 | :--- | :---: | :---: | :---: | :---: |
 | **USDC / cbBTC** | 86.0% | **$55.39B** | **$3.56B** | 6.4% |
 | **USDC / ETH (Idle)** | 0.0% | $28.45B | $0.00B | 0.0% |
