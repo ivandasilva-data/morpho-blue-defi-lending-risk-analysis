@@ -27,6 +27,17 @@ borrow_monthly AS (
       AND evt_block_time >= TIMESTAMP '2024-01-01'
     GROUP BY 1, 2
 ),
+combined_monthly AS (
+    SELECT 
+        COALESCE(s.month, b.month) AS month,
+        COALESCE(s.market_id, b.market_id) AS market_id,
+        COALESCE(s.raw_supply, 0) AS raw_supply,
+        COALESCE(b.raw_borrow, 0) AS raw_borrow
+    FROM supply_monthly s
+    FULL OUTER JOIN borrow_monthly b 
+        ON s.market_id = b.market_id 
+        AND s.month = b.month
+),
 monthly_prices AS (
     SELECT 
         date_trunc('month', minute) AS month,
@@ -44,15 +55,14 @@ market_totals AS (
         m.loan_token,
         m.collateral_token,
         m.lltv_pct,
-        SUM((s.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS supply_usd,
-        SUM((COALESCE(b.raw_borrow, 0) / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS borrow_usd,
-        SUM(s.raw_supply) AS total_raw_supply,
-        SUM(COALESCE(b.raw_borrow, 0)) AS total_raw_borrow
+        SUM((cm.raw_supply / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS supply_usd,
+        SUM((cm.raw_borrow / POWER(10, COALESCE(lt.decimals, 18))) * p.avg_price) AS borrow_usd,
+        SUM(cm.raw_supply) AS total_raw_supply,
+        SUM(cm.raw_borrow) AS total_raw_borrow
     FROM markets m
-    INNER JOIN supply_monthly s ON m.market_id = s.market_id
-    LEFT JOIN borrow_monthly b ON m.market_id = b.market_id AND s.month = b.month
+    INNER JOIN combined_monthly cm ON m.market_id = cm.market_id
     LEFT JOIN tokens.erc20 lt ON m.loan_token = lt.contract_address AND lt.blockchain = 'ethereum'
-    LEFT JOIN monthly_prices p ON m.loan_token = p.contract_address AND s.month = p.month
+    LEFT JOIN monthly_prices p ON m.loan_token = p.contract_address AND cm.month = p.month
     GROUP BY 1, 2, 3, 4
 )
 SELECT 
