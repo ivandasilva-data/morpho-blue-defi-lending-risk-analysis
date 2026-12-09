@@ -2,8 +2,7 @@
 
 ![Static Badge](https://img.shields.io/badge/SQL-DuneSQL-orange) ![Static Badge](https://img.shields.io/badge/Protocol-Morpho_Blue-blue) ![Static Badge](https://img.shields.io/badge/Network-Ethereum-purple)
 
-**Live Interactive Dashboard:** [View on Dune Analytics](https://dune.com/ivan_data/morpho-blue-ethereum-defi-lending-and-liquidation-risk-analysis
-)
+**Live Interactive Dashboard:** [View on Dune Analytics](https://dune.com/ivan_data/morpho-blue-ethereum-defi-lending-and-liquidation-risk-analysis)
 
 ## Executive Summary
 On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL** to evaluate cumulative deposit/borrow flows, market flow ratios, and historical liquidation activity across **1,579 markets with supply activity since 2024**:
