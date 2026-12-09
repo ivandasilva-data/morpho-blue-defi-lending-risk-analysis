@@ -8,7 +8,7 @@
 On-chain analysis of **Morpho Blue** on Ethereum (2024–2026) using **DuneSQL** to evaluate cumulative deposit/borrow flows, market flow ratios, and historical liquidation activity across **1,579 markets with recorded supply activity since 2024**:
 
 * **Protocol Scale:** Cumulative deposit flows reached **$382.71B** against **$43.61B** in cumulative borrow flows across **1.58M+ core transactions** and **46,504 borrower-market positions**.
-* **Market Concentration & Looping Activity:** `USDC / cbBTC` leads cumulative supply flow (**$55.39B**, 6.4% cumulative borrow-to-supply flow ratio), followed by `USDC / WBTC` (**$21.23B**) and `USDC / wstETH` (**$15.29B**). High-LTV correlated pairs like `WETH / wstETH` (96.5% Max LTV) show a **26.8%** cumulative borrow-to-supply flow ratio, while passive liquidity vaults (*Idle Markets* with 0% LLTV) account for **$28.45B** in unborrowed supply.
+* **Market Concentration & High-LTV Pairs:** `USDC / cbBTC` leads cumulative supply flow (**$55.39B**, 6.4% cumulative borrow-to-supply flow ratio), followed by `USDC / WBTC` (**$21.23B**) and `USDC / wstETH` (**$15.29B**). Correlated pairs like `WETH / wstETH` (96.5% Max LTV) show a **26.8%** cumulative borrow-to-supply flow ratio, while passive liquidity vaults (*Idle Markets* with 0% LLTV) account for **$28.45B in cumulative supply flows across 0% LLTV markets**.
 * **Historical Liquidation Episodes:** Liquidation tracking reveals sharp volume spikes during major market drawdowns—most notably **April 2024** (**165 liquidations**, **$28.99M** seized) and **August 2024** (**183 liquidations**, **$29.61M** seized).
 
 ---
